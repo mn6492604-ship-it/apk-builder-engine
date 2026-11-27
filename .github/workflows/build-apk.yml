@@ -48,40 +48,54 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Initialize Capacitor WebView Project
+      - name: Create Capacitor WebView App
         run: |
-          mkdir -p android-app
-          cd android-app
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "${{ github.event.inputs.app_name }}" "${{ github.event.inputs.package_name }}" --web-dir=www
-          mkdir -p www
-          cat << 'EOF' > www/index.html
+          mkdir -p android-app/www
+          cat << 'EOF' > android-app/www/index.html
           <!DOCTYPE html>
           <html>
           <head>
             <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
             <style>
-              html, body, iframe { margin: 0; padding: 0; width: 100%; height: 100%; border: none; }
+              * { box-sizing: border-box; margin: 0; padding: 0; }
+              html, body, iframe { width: 100%; height: 100%; border: none; display: block; }
             </style>
           </head>
           <body>
-            <iframe src="${{ github.event.inputs.app_url }}" allow="camera; microphone; geolocation; fullscreen"></iframe>
+            <iframe src="${{ github.event.inputs.app_url }}" allow="camera; microphone; geolocation; fullscreen; autoplay"></iframe>
           </body>
           </html>
           EOF
+
+          cat << 'EOF' > android-app/package.json
+          {
+            "name": "webview-builder",
+            "version": "1.0.0",
+            "dependencies": {
+              "@capacitor/core": "^6.0.0",
+              "@capacitor/cli": "^6.0.0",
+              "@capacitor/android": "^6.0.0"
+            }
+          }
+          EOF
+
+          cd android-app
+          npm install
+          npx cap init "${{ github.event.inputs.app_name }}" "${{ github.event.inputs.package_name }}" --web-dir=www
           npx cap add android
+          npx cap copy android
 
       - name: Build Debug APK
         run: |
           cd android-app/android
-          ./gradlew assembleDebug
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - name: Create GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
+          tag_name: build-${{ github.run_number }}-${{ github.run_id }}
           name: "${{ github.event.inputs.app_name }} (Build #${{ github.run_number }})"
           body: "Compiled for URL: ${{ github.event.inputs.app_url }}"
           files: android-app/android/app/build/outputs/apk/debug/app-debug.apk
